@@ -1,0 +1,17 @@
+# Deploy tikpok.kalibrio.com to S3 + CloudFront on every push to main.
+# GitHub OIDC role, no stored AWS keys. Tik Pok deploys itself: no shared web box.
+name: deploy
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { id-token: write, contents: read }
+concurrency: { group: deploy, cancel-in-progress: false }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with: { role-to-assume: "arn:aws:iam::680836846027:role/deploy-tikpok", aws-region: eu-west-1 }
+      - run: aws s3 sync . s3://web-tikpok.kalibrio.com --delete --only-show-errors --exclude ".git/*" --exclude ".github/*" --exclude "README.md"
+      - run: aws cloudfront create-invalidation --distribution-id E1UVB4NEP8X9FA --paths '/*' >/dev/null
